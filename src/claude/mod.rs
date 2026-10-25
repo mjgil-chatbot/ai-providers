@@ -1,4 +1,5 @@
 pub mod cli;
+mod instructions;
 pub mod response;
 
 pub use crate::summary::{JsonSummary, ToolCallRecord, TurnUsage};

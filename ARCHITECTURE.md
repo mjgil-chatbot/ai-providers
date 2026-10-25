@@ -29,6 +29,19 @@ without owning UI state, persistence, or higher-level workflow orchestration.
 4. Provider-specific token usage and session identifiers are folded back into
    shared summary and session types before returning to the caller.
 
+## Claude-compatible instructions
+
+Claude Code discovers instructions through its CLI configuration. The MiniMax
+compatibility transport loads the managed global Claude instructions when
+present, otherwise it uses the legacy Claude directory. It then loads
+workspace `CLAUDE.md` and `.claude/CLAUDE.md` in that order for fresh and
+resumed sessions. Session prompts are appended on fresh sessions.
+
+Standalone `@path` imports resolve relative to their containing file, up to
+four levels. Canonical paths stay inside their workspace or selected global
+instruction directory. Duplicate paths are skipped. Fenced examples and
+unavailable imports stay literal. The instruction tests use temporary roots.
+
 ## Release contract
 
 - `README.md` documents the public API and supported providers.

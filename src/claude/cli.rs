@@ -8,6 +8,7 @@ use anyhow::Result;
 use rust_debug::tracing::{debug, error, info, warn};
 use serde_json::Value;
 
+use super::instructions::load_claude_md_instructions;
 use crate::claude::response::{generate_json_line_summary, update_summary_from_event};
 use crate::config::{add_prompt_arg, has_mcp_servers, prompt_needs_hyphen_guard, ClaudeCliConfig};
 use crate::memory::{build_query_with_memory, MemoryContext};
@@ -29,66 +30,6 @@ fn claude_transport_base_url(config: &ClaudeCliConfig) -> Option<&str> {
 fn uses_minimax_transport(config: &ClaudeCliConfig) -> bool {
     claude_transport_base_url(config).is_some_and(|base_url| base_url.contains("minimax.io"))
         || config.model.to_ascii_lowercase().contains("minimax")
-}
-
-fn global_claude_md_path() -> Option<std::path::PathBuf> {
-    std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .map(|home| home.join(".claude").join("CLAUDE.md"))
-}
-
-fn workspace_instruction_paths_for_session(
-    session: Option<&ProviderSession>,
-) -> Vec<std::path::PathBuf> {
-    let mut paths = Vec::new();
-
-    let workspace_root = session
-        .and_then(|session| session.working_dir.as_deref())
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::current_dir().ok());
-
-    if let Some(workspace_root) = workspace_root {
-        paths.push(workspace_root.join("CLAUDE.md"));
-        paths.push(workspace_root.join(".claude").join("CLAUDE.md"));
-    }
-
-    paths
-}
-
-fn load_claude_md_instructions(session: Option<&ProviderSession>) -> Option<String> {
-    let mut sections = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-
-    if let Some(path) = global_claude_md_path() {
-        if let Ok(canonical) = path.canonicalize() {
-            if seen.insert(canonical.clone()) {
-                if let Ok(content) = std::fs::read_to_string(&canonical) {
-                    let trimmed = content.trim();
-                    if !trimmed.is_empty() {
-                        sections.push(trimmed.to_string());
-                    }
-                }
-            }
-        }
-    }
-
-    for path in workspace_instruction_paths_for_session(session) {
-        let Ok(canonical) = path.canonicalize() else {
-            continue;
-        };
-        if !seen.insert(canonical.clone()) {
-            continue;
-        }
-        let Ok(content) = std::fs::read_to_string(&canonical) else {
-            continue;
-        };
-        let trimmed = content.trim();
-        if !trimmed.is_empty() {
-            sections.push(trimmed.to_string());
-        }
-    }
-
-    (!sections.is_empty()).then(|| sections.join("\n\n"))
 }
 
 pub fn effective_claude_system_prompt(
