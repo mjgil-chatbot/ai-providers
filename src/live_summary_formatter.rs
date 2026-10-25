@@ -191,7 +191,11 @@ fn friendly_model_label(model: &str, fallback: &str) -> String {
 }
 
 fn minimax_friendly_label(model_lower: &str) -> String {
-    let version = if model_lower.contains("m2.7") {
+    let version = if model_lower.contains("m3.1") {
+        "3.1"
+    } else if model_lower.contains("m3") {
+        "3"
+    } else if model_lower.contains("m2.7") {
         "2.7"
     } else if model_lower.contains("m2.5") {
         "2.5"
@@ -203,7 +207,9 @@ fn minimax_friendly_label(model_lower: &str) -> String {
         return "MiniMax".to_string();
     };
 
-    let hs = if model_lower.contains("highspeed") {
+    let hs = if model_lower.contains("flash") {
+        "-Flash"
+    } else if model_lower.contains("highspeed") {
         "-HS"
     } else {
         ""
@@ -320,6 +326,27 @@ mod tests {
             detail,
             "Bash `012345678901234567890123456789012345678901234567890123456...`"
         );
+    }
+
+    #[test]
+    fn minimax_m3_1_flash_is_labeled_with_its_version() {
+        let formatter = LiveSummaryFormatter::new("MiniMax");
+        let rendered = formatter.started_line(Some("MiniMax-M3.1-Flash"));
+        assert_eq!(rendered, "MM-3.1-Flash agent started");
+    }
+
+    #[test]
+    fn minimax_m3_is_labeled_with_its_version() {
+        let formatter = LiveSummaryFormatter::new("MiniMax");
+        let rendered = formatter.started_line(Some("MiniMax-M3"));
+        assert_eq!(rendered, "MM-3 agent started");
+    }
+
+    #[test]
+    fn minimax_highspeed_variant_keeps_its_suffix() {
+        let formatter = LiveSummaryFormatter::new("MiniMax");
+        let rendered = formatter.started_line(Some("MiniMax-M2.7-highspeed"));
+        assert_eq!(rendered, "MM-2.7-HS agent started");
     }
 
     #[test]
