@@ -155,7 +155,8 @@ impl LiveSummaryFormatter {
     }
 }
 
-fn friendly_model_label(model: &str, fallback: &str) -> String {
+/// Format a compact, human-readable model label for transcript tool-call prefixes.
+pub fn friendly_model_label(model: &str, fallback: &str) -> String {
     let lower = model.to_ascii_lowercase();
     if model == "unknown" {
         return fallback.to_string();
@@ -182,16 +183,112 @@ fn friendly_model_label(model: &str, fallback: &str) -> String {
         return minimax_friendly_label(&lower);
     }
     if lower.contains("gemini") {
-        return "Gemini".to_string();
+        return gemini_friendly_label(&lower);
     }
     if lower.contains("codex") {
         return "Codex".to_string();
     }
+    if lower.contains("kimi") {
+        return "Kimi".to_string();
+    }
+    if lower.contains("opencode") {
+        return "OpenCode".to_string();
+    }
+    if lower.contains("hermes") {
+        return "Hermes".to_string();
+    }
+    if lower.contains("claw") {
+        return "Claw".to_string();
+    }
+    if lower.contains("forge") {
+        return "Forge".to_string();
+    }
     model.to_string()
 }
 
+fn gemini_friendly_label(model_lower: &str) -> String {
+    let Some(idx) = model_lower.find("gemini-") else {
+        return "Gemini".to_string();
+    };
+    let rest = &model_lower[idx + "gemini-".len()..];
+    let rest = rest.split(':').next().unwrap_or(rest);
+    let raw_tokens: Vec<&str> = rest
+        .split('-')
+        .filter(|token| !token.is_empty() && *token != "preview")
+        .collect();
+    if raw_tokens.is_empty() {
+        return "Gemini".to_string();
+    }
+
+    let has_orchestrator = raw_tokens.contains(&"orchestrator");
+    // Agy Gemini 4 / Orchestrator slugs carry an element codename (`hydrogen`,
+    // `neon`, `carbon`, ...) whose compact label omits the redundant `4` / `pro`.
+    let has_codename = raw_tokens.iter().any(|token| {
+        matches!(
+            *token,
+            "hydrogen" | "neon" | "carbon" | "argon" | "helium" | "orchestrator"
+        ) || (token.chars().all(|c| c.is_ascii_alphabetic())
+            && !matches!(
+                *token,
+                "pro"
+                    | "flash"
+                    | "ultra"
+                    | "nano"
+                    | "lite"
+                    | "low"
+                    | "medium"
+                    | "high"
+                    | "xhigh"
+                    | "current"
+                    | "exp"
+                    | "latest"
+            ))
+    });
+
+    let mut parts = Vec::with_capacity(raw_tokens.len() + 1);
+    parts.push("G".to_string());
+    for token in raw_tokens {
+        if (has_orchestrator && token == "pro") || (has_codename && token == "4") {
+            continue;
+        }
+        parts.push(gemini_token_label(token));
+    }
+
+    parts.join("-")
+}
+
+fn gemini_token_label(token: &str) -> String {
+    match token {
+        "hydrogen" => "Hydro".to_string(),
+        "orchestrator" => "Orch".to_string(),
+        "xhigh" => "XHigh".to_string(),
+        "high" => "High".to_string(),
+        "medium" => "Med".to_string(),
+        "low" => "Low".to_string(),
+        "flash" => "Flash".to_string(),
+        "pro" => "Pro".to_string(),
+        "ultra" => "Ultra".to_string(),
+        "nano" => "Nano".to_string(),
+        "lite" => "Lite".to_string(),
+        _ => capitalize_ascii_word(token),
+    }
+}
+
+fn capitalize_ascii_word(word: &str) -> String {
+    let mut chars = word.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let mut out = String::with_capacity(word.len());
+    out.push(first.to_ascii_uppercase());
+    out.push_str(chars.as_str());
+    out
+}
+
 fn minimax_friendly_label(model_lower: &str) -> String {
-    let version = if model_lower.contains("m3.1") {
+    let version = if model_lower.contains("m4") {
+        "4"
+    } else if model_lower.contains("m3.1") {
         "3.1"
     } else if model_lower.contains("m3") {
         "3"
@@ -343,6 +440,26 @@ mod tests {
     }
 
     #[test]
+    fn minimax_m4_is_labeled_with_its_version() {
+        let formatter = LiveSummaryFormatter::new("MiniMax");
+        let rendered = formatter.started_line(Some("MiniMax-M4"));
+        assert_eq!(rendered, "MM-4 agent started");
+    }
+
+    #[test]
+    fn minimax_m4_tool_calls_are_labeled_with_its_version() {
+        let formatter = LiveSummaryFormatter::new("MiniMax");
+        assert_eq!(
+            formatter.detail_line(Some("MiniMax-M4"), "Bash `pwd`"),
+            "MM-4 | Bash `pwd`"
+        );
+        assert_eq!(
+            formatter.detail_line(Some("minimax-m4-highspeed"), "Bash `pwd`"),
+            "MM-4-HS | Bash `pwd`"
+        );
+    }
+
+    #[test]
     fn minimax_highspeed_variant_keeps_its_suffix() {
         let formatter = LiveSummaryFormatter::new("MiniMax");
         let rendered = formatter.started_line(Some("MiniMax-M2.7-highspeed"));
@@ -362,5 +479,39 @@ mod tests {
         );
         assert!(line.starts_with("GPT-5.4-High | MCP lightweight_builds.run_build "));
         assert!(line.contains("project_path=`/tmp/project`"));
+    }
+
+    #[test]
+    fn agy_and_gemini_models_use_concise_variant_labels() {
+        let formatter = LiveSummaryFormatter::new("Gemini");
+        let cases = [
+            ("gemini-4-hydrogen-high", "G-Hydro-High"),
+            ("gemini-4-hydrogen-xhigh", "G-Hydro-XHigh"),
+            ("gemini-4-hydrogen-medium", "G-Hydro-Med"),
+            ("gemini-4-hydrogen-low", "G-Hydro-Low"),
+            ("gemini-4-neon-high", "G-Neon-High"),
+            ("gemini-4-neon-xhigh", "G-Neon-XHigh"),
+            ("gemini-4-neon-medium", "G-Neon-Med"),
+            ("gemini-4-neon-low", "G-Neon-Low"),
+            ("gemini-4-carbon-high", "G-Carbon-High"),
+            ("gemini-4-carbon-medium", "G-Carbon-Med"),
+            ("gemini-4-carbon-low", "G-Carbon-Low"),
+            ("gemini-pro-orchestrator", "G-Orch"),
+            ("gemini-pro-orchestrator-neon", "G-Orch-Neon"),
+            ("gemini-pro-orchestrator-argon", "G-Orch-Argon"),
+            ("gemini-3.8-flash-medium", "G-3.8-Flash-Med"),
+            ("gemini-3-flash-preview", "G-3-Flash"),
+            ("gemini-3.5-pro", "G-3.5-Pro"),
+            ("gemini_forge:gemini-3-flash-preview", "G-3-Flash"),
+            ("google/gemini-2.5-pro:free", "G-2.5-Pro"),
+            ("gemini", "Gemini"),
+        ];
+        for (model_id, expected) in cases {
+            assert_eq!(
+                formatter.detail_line(Some(model_id), "Bash `pwd`"),
+                format!("{expected} | Bash `pwd`"),
+                "unexpected label for {model_id}"
+            );
+        }
     }
 }
