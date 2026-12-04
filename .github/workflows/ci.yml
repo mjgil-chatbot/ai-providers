@@ -6,6 +6,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -24,7 +27,7 @@ jobs:
         run: cargo fmt --check
 
       - name: Build
-        run: cargo build --all-targets
+        run: cargo build --all-targets --release --locked
 
       - name: Test
-        run: cargo test --all-targets
+        run: cargo test --all-targets --release --locked -- --test-threads=1

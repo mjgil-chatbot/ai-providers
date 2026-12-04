@@ -42,6 +42,14 @@ four levels. Canonical paths stay inside their workspace or selected global
 instruction directory. Duplicate paths are skipped. Fenced examples and
 unavailable imports stay literal. The instruction tests use temporary roots.
 
+## Live summary labels
+
+`live_summary_formatter::friendly_model_label` formats transcript labels for
+consumers. MiniMax uses the compact model version and variant suffix.
+Gemini uses a short provider prefix and normalized variant tokens.
+The formatter tests exercise provider aliases and representative model strings
+without invoking the provider.
+
 ## Release contract
 
 - `README.md` documents the public API and supported providers.

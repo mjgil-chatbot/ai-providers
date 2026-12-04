@@ -23,10 +23,7 @@ fn managed_instructions_prefer_managed_global_and_expand_shared_repo_rules() {
     .unwrap();
     std::fs::write(workspace.path().join("AGENTS.md"), "shared rule").unwrap();
     let result = prompt(home.path(), workspace.path());
-    assert_eq!(
-        result,
-        "managed rule\n\nshared rule\n\nClaude rule"
-    );
+    assert_eq!(result, "managed rule\n\nshared rule\n\nClaude rule");
     assert!(!result.contains("legacy rule"));
 }
 
