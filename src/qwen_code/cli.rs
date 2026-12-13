@@ -23,11 +23,12 @@ fn build_qwen_code_prompt(
     query: &str,
     session: Option<&ProviderSession>,
     memory_context: Option<&MemoryContext>,
+    provider_id: &str,
 ) -> String {
     let effective_query = build_query_with_memory(query, memory_context);
 
     // When resuming a session, qwen-code retains context — only send the query.
-    let has_resume = session.and_then(|s| s.qwen_session_id.as_ref()).is_some();
+    let has_resume = session.and_then(|s| s.session_id(provider_id)).is_some();
     if has_resume {
         return effective_query;
     }
@@ -78,7 +79,7 @@ pub fn build_qwen_code_command_string(
     config: &QwenCodeCliConfig,
 ) -> String {
     let session_id_to_resume = session
-        .and_then(|s| s.qwen_session_id.as_ref())
+        .and_then(|s| s.session_id(&config.provider_id))
         .or(config.resume_session_id.as_ref());
 
     let mut parts = vec![config.cli.clone()];
@@ -122,7 +123,13 @@ pub fn build_qwen_code_command_string(
         ));
     }
 
-    let prompt = build_qwen_code_prompt(system_prompt, query, session, memory_context);
+    let prompt = build_qwen_code_prompt(
+        system_prompt,
+        query,
+        session,
+        memory_context,
+        &config.provider_id,
+    );
     if prompt_needs_hyphen_guard(&prompt) {
         parts.push("--".to_string());
     }
@@ -147,10 +154,16 @@ pub fn call_qwen_code_cli_stream(
 
     let session_id_to_resume = session
         .as_ref()
-        .and_then(|s| s.qwen_session_id.as_ref())
+        .and_then(|s| s.session_id(&config.provider_id))
         .or(config.resume_session_id.as_ref());
 
-    let prompt = build_qwen_code_prompt(system_prompt, query, session.as_ref(), memory_context);
+    let prompt = build_qwen_code_prompt(
+        system_prompt,
+        query,
+        session.as_ref(),
+        memory_context,
+        &config.provider_id,
+    );
 
     let mut cmd = Command::new(&config.cli);
     workspace::apply_session_working_dir(&mut cmd, session.as_ref());

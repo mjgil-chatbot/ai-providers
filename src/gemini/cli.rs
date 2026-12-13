@@ -131,7 +131,7 @@ pub fn build_gemini_command_string(
     memory_context: Option<&MemoryContext>,
     config: &GeminiCliConfig,
 ) -> String {
-    let session_id_to_resume = session.and_then(|value| value.gemini_session_id.as_ref());
+    let session_id_to_resume = session.and_then(|value| value.session_id(&config.provider_id));
     let prompt = build_gemini_prompt(
         system_prompt,
         query,
@@ -174,7 +174,7 @@ pub fn call_gemini_cli_stream(
 
     let session_id_to_resume = session
         .as_ref()
-        .and_then(|value| value.gemini_session_id.as_ref());
+        .and_then(|value| value.session_id(&config.provider_id));
     let prompt = build_gemini_prompt(
         system_prompt,
         query,

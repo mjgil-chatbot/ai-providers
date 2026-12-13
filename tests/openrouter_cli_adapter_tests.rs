@@ -268,6 +268,44 @@ echo '{"response":"should not reach","command":"test","session_id":null,"summary
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[cfg(unix)]
+#[test]
+fn streaming_resumes_the_configured_provider_session() {
+    let script = r#"#!/bin/sh
+while [ "$#" -gt 1 ]; do
+    if [ "$1" = "--resume" ]; then
+        [ "$2" = "compatible-session" ] || exit 3
+        echo '{"response":"resumed","command":"test","summary":null,"is_final":true}'
+        exit 0
+    fi
+    shift
+done
+exit 2
+"#;
+    let (script_path, dir) = write_mock_script("provider-resume", script);
+    let config = OpenRouterCliConfig {
+        cli: script_path.to_string_lossy().into_owned(),
+        provider_id: "openrouter-compatible".into(),
+        resume_session_id: Some("configuration-fallback".into()),
+        ..Default::default()
+    };
+    let session = ProviderSession {
+        qwen_session_id: Some("legacy-qwen".into()),
+        session_ids: [("openrouter-compatible".into(), "compatible-session".into())].into(),
+        ..Default::default()
+    };
+    let (tx, rx) = mpsc::channel();
+    let stop = Arc::new(AtomicBool::new(false));
+
+    let result =
+        call_openrouter_cli_stream("continue", None, None, Some(session), &config, tx, stop);
+    std::fs::remove_dir_all(dir).unwrap();
+
+    result.unwrap();
+    let message = rx.try_iter().find(|message| message.is_final).unwrap();
+    assert_eq!(message.response, "resumed");
+}
+
 #[test]
 fn non_json_lines_are_tolerated() {
     let script = r#"#!/bin/sh

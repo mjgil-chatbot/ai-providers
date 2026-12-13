@@ -99,7 +99,7 @@ pub fn call_codex_cli_stream(
 
     let session_id_to_resume = session
         .as_ref()
-        .and_then(|value| value.codex_session_id.as_ref());
+        .and_then(|value| value.session_id(&config.provider_id));
     let prompt = build_codex_prompt(
         system_prompt,
         query,
@@ -611,6 +611,7 @@ mod tests {
         let config = CodexCliConfig {
             cli: "codex".to_string(),
             model: Some("gpt-5.4".to_string()),
+            provider_id: "codex".into(),
             output_schema: None,
             json_stream: true,
             reasoning_effort: None,
@@ -634,6 +635,7 @@ mod tests {
         let config = CodexCliConfig {
             cli: "codex".to_string(),
             model: Some("gpt-5.4".to_string()),
+            provider_id: "codex".into(),
             output_schema: None,
             json_stream: true,
             reasoning_effort: None,
@@ -657,6 +659,7 @@ mod tests {
         let config = CodexCliConfig {
             cli: "codex".to_string(),
             model: Some("gpt-5.4".to_string()),
+            provider_id: "codex".into(),
             output_schema: None,
             json_stream: true,
             reasoning_effort: None,
@@ -680,6 +683,7 @@ mod tests {
         let config = CodexCliConfig {
             cli: "codex".to_string(),
             model: Some("gpt-5.4".to_string()),
+            provider_id: "codex".into(),
             output_schema: Some(std::path::PathBuf::from("/tmp/contract-schema.json")),
             json_stream: true,
             reasoning_effort: None,

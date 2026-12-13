@@ -24,6 +24,7 @@ fn build_openrouter_cli_prompt(
     session: Option<&ProviderSession>,
     memory_context: Option<&MemoryContext>,
     default_system_prompt: Option<&str>,
+    provider_id: &str,
 ) -> String {
     let effective_query = build_query_with_memory(query, memory_context);
     let mut sections: Vec<String> = Vec::new();
@@ -45,7 +46,7 @@ fn build_openrouter_cli_prompt(
     }
 
     if let Some(session) = session {
-        let session_id_to_resume = session.qwen_session_id.as_deref();
+        let session_id_to_resume = session.session_id(provider_id).map(|s| s.as_str());
         if session_id_to_resume.is_none() {
             let mut history = Vec::new();
             let last_index = session.messages.len().saturating_sub(1);
@@ -85,13 +86,14 @@ pub fn build_openrouter_cli_command_string(
     memory_context: Option<&MemoryContext>,
     config: &OpenRouterCliConfig,
 ) -> String {
-    let session_id_to_resume = session.and_then(|value| value.qwen_session_id.as_ref());
+    let session_id_to_resume = session.and_then(|value| value.session_id(&config.provider_id));
     let prompt = build_openrouter_cli_prompt(
         system_prompt,
         query,
         session,
         memory_context,
         config.default_system_prompt.as_deref(),
+        &config.provider_id,
     );
     let mut parts = vec![config.cli.clone(), "exec".to_string()];
     parts.push(format!("--model {}", config.model));
@@ -137,7 +139,7 @@ pub fn call_openrouter_cli_stream(
 
     let session_id_to_resume = session
         .as_ref()
-        .and_then(|value| value.qwen_session_id.as_ref())
+        .and_then(|value| value.session_id(&config.provider_id))
         .or(config.resume_session_id.as_ref());
     let prompt = build_openrouter_cli_prompt(
         system_prompt,
@@ -145,6 +147,7 @@ pub fn call_openrouter_cli_stream(
         session.as_ref(),
         memory_context,
         config.default_system_prompt.as_deref(),
+        &config.provider_id,
     );
 
     let mut cmd = Command::new(&config.cli);

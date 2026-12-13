@@ -29,6 +29,20 @@ without owning UI state, persistence, or higher-level workflow orchestration.
 4. Provider-specific token usage and session identifiers are folded back into
    shared summary and session types before returning to the caller.
 
+## Session resume
+
+The transport-family configurations accept a caller-supplied `provider_id` so
+services sharing one CLI can keep independent resume identifiers.
+`ProviderSession::session_id` reads the provider-keyed session map first and then
+checks the historical fields for that key. Old serialized sessions remain
+readable. The named GLM, MiniMax and Nemotron variants still select their original
+resume keys.
+
+Rust callers constructing a complete configuration or session literal can add
+`provider_id` or `session_ids`, or use the type's default for unspecified fields.
+Exhaustive matches on `ProviderConfig` or `ProviderKind` need to account for the
+transport-family variants.
+
 ## Claude-compatible instructions
 
 Claude Code discovers instructions through its CLI configuration. The MiniMax

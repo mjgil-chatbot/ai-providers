@@ -259,7 +259,7 @@ pub fn call_claude_cli_stream(
 
     let session_id_to_resume = session
         .as_ref()
-        .and_then(|value| value.claude_session_id.as_ref());
+        .and_then(|value| value.session_id(&config.provider_id));
     if let Some(prompt) = effective_claude_system_prompt(
         config,
         session.as_ref(),
@@ -522,6 +522,7 @@ mod tests {
         let config = ClaudeCliConfig {
             cli: "claude".to_string(),
             model: "claude-opus-4-7".to_string(),
+            provider_id: "claude".into(),
             json_schema: Some(
                 "{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\"}}}"
                     .to_string(),
@@ -598,17 +599,7 @@ mod tests {
 
         let session = ProviderSession {
             working_dir: Some(workspace.path().to_string_lossy().into_owned()),
-            claude_session_id: None,
-            glm_session_id: None,
-            minimax_session_id: None,
-            qwen_session_id: None,
-            codex_session_id: None,
-            nemotron_session_id: None,
-            gemini_session_id: None,
-            openrouter_session_id: None,
-            omniforge_session_id: None,
-            kimi_session_id: None,
-            messages: Vec::new(),
+            ..Default::default()
         };
 
         let prompt = effective_claude_system_prompt(
@@ -656,17 +647,8 @@ mod tests {
         std::env::set_var("HOME", temp_home.path());
         let session = ProviderSession {
             working_dir: Some(workspace.path().to_string_lossy().into_owned()),
-            claude_session_id: None,
-            glm_session_id: None,
             minimax_session_id: Some("resume-1".to_string()),
-            qwen_session_id: None,
-            codex_session_id: None,
-            nemotron_session_id: None,
-            gemini_session_id: None,
-            openrouter_session_id: None,
-            omniforge_session_id: None,
-            kimi_session_id: None,
-            messages: Vec::new(),
+            ..Default::default()
         };
 
         let command = build_claude_command_string(

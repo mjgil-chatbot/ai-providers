@@ -22,6 +22,11 @@ pub enum ProviderKind {
     Qwen,
     OpenRouter,
     Kimi,
+    ClaudeCompat,
+    CodexCompat,
+    GeminiCli,
+    QwenCli,
+    KimiCli,
 }
 
 #[derive(Clone, Debug)]
@@ -36,6 +41,11 @@ pub enum ProviderConfig {
     OpenRouter(OpenRouterConfig),
     OpenRouterCli(OpenRouterCliConfig),
     Kimi(KimiCliConfig),
+    ClaudeCompat(ClaudeCliConfig),
+    CodexCompat(CodexCliConfig),
+    GeminiCli(GeminiCliConfig),
+    QwenCli(QwenCodeCliConfig),
+    KimiCli(KimiCliConfig),
 }
 
 impl ProviderConfig {
@@ -51,6 +61,11 @@ impl ProviderConfig {
             Self::OpenRouter(_) => ProviderKind::OpenRouter,
             Self::OpenRouterCli(_) => ProviderKind::OpenRouter,
             Self::Kimi(_) => ProviderKind::Kimi,
+            Self::ClaudeCompat(_) => ProviderKind::ClaudeCompat,
+            Self::CodexCompat(_) => ProviderKind::CodexCompat,
+            Self::GeminiCli(_) => ProviderKind::GeminiCli,
+            Self::QwenCli(_) => ProviderKind::QwenCli,
+            Self::KimiCli(_) => ProviderKind::KimiCli,
         }
     }
 }
@@ -63,55 +78,67 @@ pub fn build_provider_command_string(
     memory_context: Option<&MemoryContext>,
 ) -> String {
     match config {
-        ProviderConfig::Claude(config) => crate::claude::build_claude_command_string(
-            system_prompt,
-            session,
-            session.and_then(|session| session.claude_session_id.as_deref()),
-            query,
-            config,
-        ),
+        ProviderConfig::Claude(config) | ProviderConfig::ClaudeCompat(config) => {
+            crate::claude::build_claude_command_string(
+                system_prompt,
+                session,
+                session.and_then(|session| {
+                    session.session_id(&config.provider_id).map(String::as_str)
+                }),
+                query,
+                config,
+            )
+        }
         ProviderConfig::Glm(config) => crate::claude::build_claude_command_string(
             system_prompt,
             session,
-            session.and_then(|session| session.glm_session_id.as_deref()),
+            session.and_then(|session| session.session_id("glm").map(String::as_str)),
             query,
             config,
         ),
         ProviderConfig::MiniMax(config) => crate::claude::build_claude_command_string(
             system_prompt,
             session,
-            session.and_then(|session| session.minimax_session_id.as_deref()),
+            session.and_then(|session| session.session_id("minimax").map(String::as_str)),
             query,
             config,
         ),
-        ProviderConfig::Qwen(config) => crate::qwen_code::build_qwen_code_command_string(
-            system_prompt,
-            query,
-            session,
-            memory_context,
-            config,
-        ),
-        ProviderConfig::Codex(config) => crate::codex::build_codex_command_string(
-            system_prompt,
-            session.and_then(|session| session.codex_session_id.as_deref()),
-            query,
-            session.and_then(|session| session.working_dir.as_deref()),
-            config,
-        ),
+        ProviderConfig::Qwen(config) | ProviderConfig::QwenCli(config) => {
+            crate::qwen_code::build_qwen_code_command_string(
+                system_prompt,
+                query,
+                session,
+                memory_context,
+                config,
+            )
+        }
+        ProviderConfig::Codex(config) | ProviderConfig::CodexCompat(config) => {
+            crate::codex::build_codex_command_string(
+                system_prompt,
+                session.and_then(|session| {
+                    session.session_id(&config.provider_id).map(String::as_str)
+                }),
+                query,
+                session.and_then(|session| session.working_dir.as_deref()),
+                config,
+            )
+        }
         ProviderConfig::Nemotron(config) => crate::codex::build_codex_command_string(
             system_prompt,
-            session.and_then(|session| session.nemotron_session_id.as_deref()),
+            session.and_then(|session| session.session_id("nemotron").map(String::as_str)),
             query,
             session.and_then(|session| session.working_dir.as_deref()),
             config,
         ),
-        ProviderConfig::Gemini(config) => crate::gemini::build_gemini_command_string(
-            system_prompt,
-            query,
-            session,
-            memory_context,
-            config,
-        ),
+        ProviderConfig::Gemini(config) | ProviderConfig::GeminiCli(config) => {
+            crate::gemini::build_gemini_command_string(
+                system_prompt,
+                query,
+                session,
+                memory_context,
+                config,
+            )
+        }
         ProviderConfig::OpenRouter(config) => crate::openrouter::build_openrouter_command_string(
             system_prompt,
             query,
@@ -128,13 +155,15 @@ pub fn build_provider_command_string(
                 config,
             )
         }
-        ProviderConfig::Kimi(config) => crate::kimi::build_kimi_command_string(
-            system_prompt,
-            query,
-            session,
-            memory_context,
-            config,
-        ),
+        ProviderConfig::Kimi(config) | ProviderConfig::KimiCli(config) => {
+            crate::kimi::build_kimi_command_string(
+                system_prompt,
+                query,
+                session,
+                memory_context,
+                config,
+            )
+        }
     }
 }
 
@@ -148,78 +177,89 @@ pub fn call_provider_stream(
     stop_signal: Arc<AtomicBool>,
 ) -> Result<()> {
     match config {
-        ProviderConfig::Claude(config) => crate::claude::call_claude_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session,
-            config,
-            tx,
-            stop_signal,
-        ),
-        ProviderConfig::Glm(config) => crate::claude::call_claude_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session.map(|mut session| {
-                session.claude_session_id = session.glm_session_id.clone();
-                session
-            }),
-            config,
-            tx,
-            stop_signal,
-        ),
-        ProviderConfig::MiniMax(config) => crate::claude::call_claude_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session.map(|mut session| {
-                session.claude_session_id = session.minimax_session_id.clone();
-                session
-            }),
-            config,
-            tx,
-            stop_signal,
-        ),
-        ProviderConfig::Qwen(config) => crate::qwen_code::call_qwen_code_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session,
-            config,
-            tx,
-            stop_signal,
-        ),
-        ProviderConfig::Codex(config) => crate::codex::call_codex_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session,
-            config,
-            tx,
-            stop_signal,
-        ),
-        ProviderConfig::Nemotron(config) => crate::codex::call_codex_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session.map(|mut session| {
-                session.codex_session_id = session.nemotron_session_id.clone();
-                session
-            }),
-            config,
-            tx,
-            stop_signal,
-        ),
-        ProviderConfig::Gemini(config) => crate::gemini::call_gemini_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session,
-            config,
-            tx,
-            stop_signal,
-        ),
+        ProviderConfig::Claude(config) | ProviderConfig::ClaudeCompat(config) => {
+            crate::claude::call_claude_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                config,
+                tx,
+                stop_signal,
+            )
+        }
+        ProviderConfig::Glm(config) => {
+            let mut config = config.clone();
+            config.provider_id = "glm".to_owned();
+            crate::claude::call_claude_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                &config,
+                tx,
+                stop_signal,
+            )
+        }
+        ProviderConfig::MiniMax(config) => {
+            let mut config = config.clone();
+            config.provider_id = "minimax".to_owned();
+            crate::claude::call_claude_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                &config,
+                tx,
+                stop_signal,
+            )
+        }
+        ProviderConfig::Qwen(config) | ProviderConfig::QwenCli(config) => {
+            crate::qwen_code::call_qwen_code_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                config,
+                tx,
+                stop_signal,
+            )
+        }
+        ProviderConfig::Codex(config) | ProviderConfig::CodexCompat(config) => {
+            crate::codex::call_codex_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                config,
+                tx,
+                stop_signal,
+            )
+        }
+        ProviderConfig::Nemotron(config) => {
+            let mut config = config.clone();
+            config.provider_id = "nemotron".to_owned();
+            crate::codex::call_codex_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                &config,
+                tx,
+                stop_signal,
+            )
+        }
+        ProviderConfig::Gemini(config) | ProviderConfig::GeminiCli(config) => {
+            crate::gemini::call_gemini_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                config,
+                tx,
+                stop_signal,
+            )
+        }
         ProviderConfig::OpenRouter(config) => crate::openrouter::call_openrouter_stream(
             query,
             system_prompt,
@@ -238,15 +278,17 @@ pub fn call_provider_stream(
             tx,
             stop_signal,
         ),
-        ProviderConfig::Kimi(config) => crate::kimi::call_kimi_cli_stream(
-            query,
-            system_prompt,
-            memory_context,
-            session,
-            config,
-            tx,
-            stop_signal,
-        ),
+        ProviderConfig::Kimi(config) | ProviderConfig::KimiCli(config) => {
+            crate::kimi::call_kimi_cli_stream(
+                query,
+                system_prompt,
+                memory_context,
+                session,
+                config,
+                tx,
+                stop_signal,
+            )
+        }
     }
 }
 
@@ -262,5 +304,54 @@ mod tests {
         let actual = fixture.kind();
         let expected = ProviderKind::OpenRouter;
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn shared_transport_reads_its_configured_provider_id() {
+        let session = ProviderSession {
+            codex_session_id: Some("original-codex".into()),
+            session_ids: [("codex-compatible".into(), "compatible-run".into())].into(),
+            ..Default::default()
+        };
+        let config = ProviderConfig::CodexCompat(CodexCliConfig {
+            provider_id: "codex-compatible".into(),
+            ..Default::default()
+        });
+        let command =
+            build_provider_command_string(&config, None, "continue", Some(&session), None);
+
+        assert!(command.contains("compatible-run"));
+        assert!(!command.contains("original-codex"));
+    }
+
+    #[test]
+    fn named_variants_keep_their_original_resume_keys() {
+        let session = ProviderSession {
+            claude_session_id: Some("original-claude".into()),
+            glm_session_id: Some("original-glm".into()),
+            minimax_session_id: Some("original-minimax".into()),
+            codex_session_id: Some("original-codex".into()),
+            nemotron_session_id: Some("original-nemotron".into()),
+            ..Default::default()
+        };
+
+        for (config, expected) in [
+            (
+                ProviderConfig::Glm(ClaudeCliConfig::default()),
+                "original-glm",
+            ),
+            (
+                ProviderConfig::MiniMax(ClaudeCliConfig::default()),
+                "original-minimax",
+            ),
+            (
+                ProviderConfig::Nemotron(CodexCliConfig::default()),
+                "original-nemotron",
+            ),
+        ] {
+            let command =
+                build_provider_command_string(&config, None, "continue", Some(&session), None);
+            assert!(command.contains(expected), "{command}");
+        }
     }
 }

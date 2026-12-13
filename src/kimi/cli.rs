@@ -77,7 +77,7 @@ pub fn build_kimi_command_string(
     memory_context: Option<&MemoryContext>,
     config: &KimiCliConfig,
 ) -> String {
-    let session_id_to_resume = session.and_then(|value| value.kimi_session_id.as_ref());
+    let session_id_to_resume = session.and_then(|value| value.session_id(&config.provider_id));
     let prompt = build_kimi_prompt(
         system_prompt,
         query,
@@ -118,7 +118,7 @@ pub fn call_kimi_cli_stream(
 
     let session_id_to_resume = session
         .as_ref()
-        .and_then(|value| value.kimi_session_id.as_ref());
+        .and_then(|value| value.session_id(&config.provider_id));
     let prompt = build_kimi_prompt(
         system_prompt,
         query,

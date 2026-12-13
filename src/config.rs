@@ -6,6 +6,7 @@ use crate::sandbox::RunscMount;
 pub struct ClaudeCliConfig {
     pub cli: String,
     pub model: String,
+    pub provider_id: String,
     pub json_schema: Option<String>,
     pub output_format: String,
     pub skip_permissions: bool,
@@ -24,6 +25,7 @@ impl Default for ClaudeCliConfig {
         Self {
             cli: "claude".to_string(),
             model: "claude-opus-4-6".to_string(),
+            provider_id: "claude".to_string(),
             json_schema: None,
             output_format: "stream-json".to_string(),
             skip_permissions: true,
@@ -43,6 +45,7 @@ impl Default for ClaudeCliConfig {
 pub struct CodexCliConfig {
     pub cli: String,
     pub model: Option<String>,
+    pub provider_id: String,
     pub output_schema: Option<PathBuf>,
     pub json_stream: bool,
     pub reasoning_effort: Option<String>,
@@ -60,6 +63,7 @@ impl Default for CodexCliConfig {
         Self {
             cli: "codex".to_string(),
             model: None,
+            provider_id: "codex".to_string(),
             output_schema: None,
             json_stream: true,
             reasoning_effort: None,
@@ -78,6 +82,7 @@ impl Default for CodexCliConfig {
 pub struct GeminiCliConfig {
     pub cli: String,
     pub model: Option<String>,
+    pub provider_id: String,
     pub output_format: String,
     pub approval_mode: Option<String>,
     pub include_directories: Vec<String>,
@@ -93,6 +98,7 @@ impl Default for GeminiCliConfig {
         Self {
             cli: "gemini".to_string(),
             model: None,
+            provider_id: "gemini".to_string(),
             output_format: "stream-json".to_string(),
             approval_mode: None,
             include_directories: Vec::new(),
@@ -110,6 +116,7 @@ pub struct OpenRouterConfig {
     pub base_url: String,
     pub api_key: String,
     pub model: String,
+    pub provider_id: String,
     pub max_tokens: u32,
     /// Model context window size in tokens (from OpenRouter `/api/v1/models`).
     pub context_window_size: u64,
@@ -123,6 +130,7 @@ impl Default for OpenRouterConfig {
             base_url: "https://openrouter.ai/api/v1".to_string(),
             api_key: String::new(),
             model: String::new(),
+            provider_id: "openrouter".to_string(),
             max_tokens: 16384,
             context_window_size: 0,
             default_system_prompt: None,
@@ -136,6 +144,7 @@ pub struct OpenRouterCliConfig {
     pub model: String,
     pub api_key: String,
     pub base_url: String,
+    pub provider_id: String,
     pub context_window_size: u64,
     pub default_system_prompt: Option<String>,
     pub resume_session_id: Option<String>,
@@ -152,6 +161,7 @@ impl Default for OpenRouterCliConfig {
             model: "qwen/qwen3.6-plus:free".to_string(),
             api_key: String::new(),
             base_url: "https://openrouter.ai/api/v1".to_string(),
+            provider_id: "qwen".to_string(),
             context_window_size: 0,
             default_system_prompt: None,
             resume_session_id: None,
@@ -168,6 +178,7 @@ impl From<OpenRouterCliConfig> for OpenRouterConfig {
             base_url: c.base_url,
             api_key: c.api_key,
             model: c.model,
+            provider_id: c.provider_id,
             max_tokens: 16384,
             context_window_size: c.context_window_size,
             default_system_prompt: c.default_system_prompt,
@@ -179,6 +190,7 @@ impl From<OpenRouterCliConfig> for OpenRouterConfig {
 pub struct QwenCodeCliConfig {
     pub cli: String,
     pub model: Option<String>,
+    pub provider_id: String,
     pub output_format: String,
     pub yolo: bool,
     pub append_system_prompt: Option<String>,
@@ -197,6 +209,7 @@ impl Default for QwenCodeCliConfig {
         Self {
             cli: "qwen".to_string(),
             model: None,
+            provider_id: "qwen".to_string(),
             output_format: "stream-json".to_string(),
             yolo: true,
             append_system_prompt: None,
@@ -216,6 +229,7 @@ impl Default for QwenCodeCliConfig {
 pub struct KimiCliConfig {
     pub cli: String,
     pub model: Option<String>,
+    pub provider_id: String,
     pub output_format: String,
     pub yolo: bool,
     pub resume_session_id: Option<String>,
@@ -230,6 +244,7 @@ impl Default for KimiCliConfig {
         Self {
             cli: "kimi".to_string(),
             model: None,
+            provider_id: "kimi".to_string(),
             output_format: "stream-json".to_string(),
             yolo: true,
             resume_session_id: None,
